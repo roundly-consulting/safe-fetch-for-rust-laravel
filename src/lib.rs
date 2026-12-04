@@ -1,39 +1,84 @@
-//! Package Template for Laravel Rust.
+//! # Safe Fetch for Laravel Rust
 //!
-//! The public API comes in three layers that run the same code:
+//! SSRF protection for outbound HTTP to URLs that came from outside (webhooks, link previews,
+//! imports by URL). Every URL is canonicalised strictly, every address it resolves to is checked
+//! against private, loopback, cloud-metadata and reserved networks, the connection is pinned to
+//! the addresses that passed (so DNS rebinding has nothing to rebind), and every redirect hop is
+//! vetted again.
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
-//! - [`actions`]: the use cases themselves.
+//! - [`safe_fetch()`] resolves the [`SafeFetchApi`]: `vet`, `allows`, `precheck`, `fetch`,
+//!   `download`, and guarded requests ([`GuardedRequest`]).
+//! - [`DestinationPolicy`] says what may pass; the configured one is read from the
+//!   `SAFE_FETCH_*` settings ([`SafeFetchConfig`]).
+//! - [`SafeUrl`] validates a submitted URL; `safe-fetch:check` judges one from the console.
+//! - [`SafeFetchFake`] and [`FakeDns`] test code that fetches.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
-//!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
-//! ```
-
-use laravel::container::Inject;
+//! The blocked-network table ([`networks`]) is a contract shared with the PHP twin
+//! `roundly-consulting/safe-fetch-for-laravel`: both give the same verdict for every vector.
 
 pub mod actions;
+pub mod data;
+pub mod networks;
+pub mod urls;
+
+mod commands;
 mod config;
 mod contract;
+mod error;
+mod events;
 mod fake;
+mod fake_dns;
+mod guard;
+mod host_pattern;
 mod manager;
+mod policy;
 mod provider;
+mod ranges;
+mod reason;
+mod request;
+mod resolver;
+mod rule;
+mod transfer;
+mod vetted;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+use std::sync::Arc;
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
+use laravel::container::Inject;
+use laravel::context::Context;
 
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
+pub use config::SafeFetchConfig;
+pub use contract::SafeFetchApi;
+pub use error::{Refusal, SafeFetchError};
+pub use events::DestinationRefused;
+pub use fake::{FAKE_PUBLIC_ADDRESS, RecordedVet, SafeFetchFake};
+pub use fake_dns::FakeDns;
+pub use manager::SafeFetchManager;
+pub use policy::{DestinationPolicy, PolicyError, RedirectPolicy};
+pub use provider::SafeFetchServiceProvider;
+pub use reason::{BlockedBy, Reason, Via};
+pub use request::{GuardedRequest, GuardedResponse, GuardedStream, Sent, TRUNCATED_HEADER};
+pub use resolver::{HostResolver, SystemHostResolver};
+pub use rule::SafeUrl;
+pub use vetted::VettedDestination;
+
+/// The package's translation namespace (`safe-fetch::messages.blocked`).
+pub const NAMESPACE: &str = "safe-fetch";
+
+/// The package's API from the container.
+///
+/// # Errors
+///
+/// When the provider isn't registered.
+pub async fn safe_fetch() -> laravel::Result<Inject<dyn SafeFetchApi>> {
+    laravel::resolve::<dyn SafeFetchApi>().await
+}
+
+/// The container's API inside an application (a swapped fake included), the manager outside one.
+pub(crate) async fn api() -> Arc<dyn SafeFetchApi> {
+    if Context::current().is_some()
+        && let Ok(api) = laravel::resolve::<dyn SafeFetchApi>().await
+    {
+        return Arc::from(api);
+    }
+    Arc::new(SafeFetchManager::new())
 }

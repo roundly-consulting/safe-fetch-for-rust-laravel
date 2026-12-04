@@ -1,62 +1,52 @@
 //! The README's usage example, run as written.
 
+mod common;
+
 use std::sync::Arc;
 
+use laravel::http::client;
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use laravel::validation::{Rule, Rules};
+use safe_fetch_for_rust_laravel::data::FetchOptions;
+use safe_fetch_for_rust_laravel::{GuardedRequest, Reason, SafeFetchApi, SafeFetchFake, SafeUrl, safe_fetch};
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let fake = Arc::new(SafeFetchFake::new());
+    app.swap_as(fake.clone() as Arc<dyn SafeFetchApi>);
+    fake.dns().resolve("hooks.example.com", ["93.184.216.34"]);
+    let http = client::fake().with("hooks.example.com/*", "ok");
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let input = serde_json::json!({"webhook_url": "https://hooks.example.com/in"});
+    let serde_json::Value::Object(input) = input else {
+        unreachable!()
+    };
+    assert!(
+        Rules::new()
+            .field("webhook_url", [Rule::custom(SafeUrl::new())])
+            .validate(&input)
+            .await
+            .is_ok()
+    );
+
+    let hook_url = "https://hooks.example.com/in";
+    let payload = serde_json::json!({"event": "paid"});
+    let response = GuardedRequest::post(hook_url).json(&payload).send().await?;
+    assert!(response.successful());
+
+    let feed = safe_fetch()
+        .await?
+        .fetch("https://hooks.example.com/feed", FetchOptions::new())
+        .await?;
+    assert_eq!(feed.text(), "ok");
+
+    match safe_fetch().await?.vet("http://169.254.169.254/latest", None).await {
+        Err(error) => assert_eq!(error.reason(), Some(Reason::Scheme)),
+        Ok(_) => unreachable!(),
+    }
+
+    let _ = safe_fetch().await?.vet("https://10.0.0.1/", None).await;
+    fake.assert_refused("https://10.0.0.1/", Some(Reason::Blocked));
+    http.assert_sent_count(2);
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

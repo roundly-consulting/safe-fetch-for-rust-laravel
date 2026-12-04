@@ -387,6 +387,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "chacha20"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "rand_core 0.10.1",
+]
+
+[[package]]
 name = "cipher"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -711,6 +722,28 @@ dependencies = [
  "rustversion",
  "scopeguard",
  "simdutf8",
+]
+
+[[package]]
+name = "enums-for-rust-laravel"
+version = "0.1.0"
+dependencies = [
+ "enums-for-rust-laravel-macros",
+ "laravel-rust",
+ "package-toolkit-for-rust-laravel",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "enums-for-rust-laravel-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2207,17 +2240,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
-name = "package-template-for-rust-laravel"
-version = "0.1.0"
-dependencies = [
- "laravel-rust",
- "package-toolkit-for-rust-laravel",
- "serde",
- "testing-for-rust-laravel",
- "tokio",
-]
-
-[[package]]
 name = "package-toolkit-for-rust-laravel"
 version = "0.1.0"
 dependencies = [
@@ -2365,6 +2387,17 @@ checksum = "b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41"
 dependencies = [
  "rand_chacha",
  "rand_core 0.9.5",
+]
+
+[[package]]
+name = "rand"
+version = "0.10.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
+dependencies = [
+ "chacha20",
+ "getrandom 0.4.3",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -2604,6 +2637,31 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "safe-fetch-for-rust-laravel"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "enums-for-rust-laravel",
+ "futures-util",
+ "http",
+ "httpdate",
+ "hyper",
+ "idna",
+ "laravel-rust",
+ "package-toolkit-for-rust-laravel",
+ "rustls",
+ "serde",
+ "serde_json",
+ "testing-for-rust-laravel",
+ "thiserror",
+ "tokio",
+ "tower-layer",
+ "tower-service",
+ "tracing",
+ "url",
+]
 
 [[package]]
 name = "same-file"
@@ -3289,7 +3347,7 @@ version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "470dbf6591da1b39d43c14523b2b469c86879a53e8b758c8e090a470fe7b1fbe"
 dependencies = [
- "rand",
+ "rand 0.9.5",
  "serde",
  "web-time",
 ]
@@ -3815,9 +3873,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
-name = "enums-for-rust-laravel"
+name = "addresses-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
-name = "enums-for-rust-laravel-macros"
+name = "approvals-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "connections-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "crypto-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "lifecycle-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "media-library-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "money-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "options-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "query-builder-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "sluggable-for-rust-laravel"
 version = "0.1.0"

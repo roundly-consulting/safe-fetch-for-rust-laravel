@@ -1,32 +1,43 @@
 [package]
-name = "package-template-for-rust-laravel"
+name = "safe-fetch-for-rust-laravel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Package Template for Laravel Rust."
+description = "SSRF protection for Laravel Rust's HTTP client: strict URL canonicalising, private and cloud-metadata address blocking, DNS pinning, re-vetted redirects and a validation rule."
 license = "MIT"
 authors = ["Andrej Mihaliak <andrej@mihaliak.com>"]
-repository = "https://github.com/roundly-consulting/package-template-for-rust-laravel"
-homepage = "https://roundly-consulting.com/open-source/docs/package-template-for-rust-laravel"
-documentation = "https://docs.rs/package-template-for-rust-laravel"
+repository = "https://github.com/roundly-consulting/safe-fetch-for-rust-laravel"
+homepage = "https://roundly-consulting.com/open-source/docs/safe-fetch-for-rust-laravel"
+documentation = "https://docs.rs/safe-fetch-for-rust-laravel"
 readme = "README.md"
-keywords = ["laravel", "laravel-rust"]
-categories = ["web-programming"]
+keywords = ["laravel", "laravel-rust", "ssrf", "security", "http-client"]
+categories = ["web-programming::http-client", "network-programming"]
 include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
-
-# A crate with models and migrations adds the driver passthrough features and docs.rs metadata
-# (see the rust-laravel-package-developer skill, "Cargo.toml"), sets FEATURES: sqlite in both
-# workflows, and uncomments the PostgreSQL leg in run-tests.yml.
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
+enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1"
+httpdate = "1"
+hyper = { version = "1", default-features = false }
+idna = "1.1"
+rustls = { version = "0.23", default-features = false }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "net", "time"] }
+tower-layer = "0.3"
+tracing = "0.1"
+tower-service = "0.3"
+url = "2.5"
 
 [dev-dependencies]
 laravel-rust = { version = "0.2", default-features = false }
 testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
 
 [lints.rust]
 unsafe_code = "forbid"
