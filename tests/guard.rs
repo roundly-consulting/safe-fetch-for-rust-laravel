@@ -264,7 +264,14 @@ async fn the_guard_works_without_an_app() {
     let guard = SafeFetchManager::new();
     let refused = guard.vet("https://127.0.0.1/", None).await.expect_err("refused");
     assert_eq!(refused.blocked_by(), Some(BlockedBy::PrivateAddress));
-    assert_eq!(refused.to_string(), "The request was refused (blocked).");
+    // Translations are registered per process: another test may have booted the provider already.
+    assert!(
+        [
+            "The request was refused (blocked).",
+            "The URL cannot be fetched: its destination is not allowed or cannot be reached."
+        ]
+        .contains(&refused.to_string().as_str())
+    );
     assert_eq!(refused.url(), "https://127.0.0.1/");
     assert_eq!(refused.host(), "127.0.0.1");
     assert!(!refused.retryable());
