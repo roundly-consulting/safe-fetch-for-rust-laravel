@@ -19,3 +19,16 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
   (`SafeFetchConfig`) and checked at boot.
 - The `SafeUrl` validation rule, the `safe-fetch:check` command, the `DestinationRefused` event,
   `SafeFetchFake` and `FakeDns` for tests, and en/sk messages.
+
+### Fixed
+
+- `Debug` of `GuardedRequest`, `GuardedResponse`, `GuardedStream` and `FetchOptions` no longer
+  prints header values, bodies or the URL's path and query (tokens, API keys, signed links).
+- A huge timeout or read timeout (`Duration::MAX`) means "no limit" instead of panicking.
+- The DNS lookup of each hop runs inside the request's time budget.
+- A download masks the replaced file's setuid, setgid and sticky bits, as PHP does, writes through
+  the handle it created, and removes its temporary file when the download is cancelled.
+- `SafeUrl::allow_http()` (PHP's `safe_url:http`) accepts http under the configured policy.
+- `Refusal::retry_after()` returns a `Duration`, like `SafeFetchError::retry_after()`, which no
+  longer needs the `RetryAfter` trait imported.
+- Policy errors name `without_host_allowlist()` and `None` instead of PHP's spelling.

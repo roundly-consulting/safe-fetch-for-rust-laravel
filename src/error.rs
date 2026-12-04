@@ -48,9 +48,9 @@ impl Refusal {
         self.status
     }
 
-    /// Seconds the server asked to wait (`Retry-After`, at most a day), for a retryable status.
-    pub fn retry_after(&self) -> Option<u64> {
-        self.retry_after
+    /// How long the server asked to wait (`Retry-After`, at most a day), for a retryable status.
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        self.retry_after.map(std::time::Duration::from_secs)
     }
 
     /// Whether trying again later can help: DNS, a timeout or a broken connection, or a status
@@ -221,12 +221,16 @@ impl SafeFetchError {
     pub fn retryable(&self) -> bool {
         self.refused().is_some_and(Refusal::retryable)
     }
+
+    /// How long the server asked to wait (`Retry-After`, at most a day), for a retryable status.
+    /// The same value the toolkit's [`RetryAfter`] trait reports, without importing it.
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        self.refused().and_then(Refusal::retry_after)
+    }
 }
 
 impl RetryAfter for SafeFetchError {
     fn retry_after(&self) -> Option<std::time::Duration> {
-        self.refused()
-            .and_then(Refusal::retry_after)
-            .map(std::time::Duration::from_secs)
+        Self::retry_after(self)
     }
 }

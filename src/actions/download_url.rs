@@ -20,7 +20,7 @@ impl DownloadUrl {
     }
 
     /// The download. A symlink is written through (its target is replaced, never the link); a
-    /// replaced file keeps its permissions.
+    /// replaced file keeps its permissions, without the setuid, setgid and sticky bits.
     ///
     /// # Errors
     ///
@@ -37,9 +37,11 @@ impl DownloadUrl {
         let target = writable_target(&requested).await?;
 
         let mut answer = transfer::run(api, url, options, Via::Download).await?;
-        let temporary = temporary_file(&target).await?;
+        // The handle `create_new` opened is the one written: the path is never reopened, so a name
+        // swapped in meanwhile is never followed. The guard removes the file however this ends,
+        // a dropped (cancelled) future included.
+        let (mut file, temporary) = temporary_file(&target).await?;
         let written = async {
-            let mut file = tokio::fs::OpenOptions::new().write(true).open(&temporary).await?;
             let mut bytes: u64 = 0;
             while let Some(chunk) = answer.next_chunk().await? {
                 file.write_all(&chunk).await?;
@@ -49,20 +51,14 @@ impl DownloadUrl {
             file.sync_all().await?;
             drop(file);
             if let Ok(existing) = tokio::fs::metadata(&target).await {
-                tokio::fs::set_permissions(&temporary, existing.permissions()).await?;
+                tokio::fs::set_permissions(temporary.path(), kept_permissions(&existing.permissions())).await?;
             }
-            tokio::fs::rename(&temporary, &target).await?;
+            tokio::fs::rename(temporary.path(), &target).await?;
             Ok::<u64, SafeFetchError>(bytes)
         }
         .await;
-
-        let bytes = match written {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                let _ = tokio::fs::remove_file(&temporary).await;
-                return Err(error);
-            }
-        };
+        let bytes = written?;
+        temporary.keep();
         Ok(DownloadedFile {
             status: answer.status().as_u16(),
             path: requested,
@@ -106,8 +102,49 @@ async fn writable_target(path: &Path) -> Result<PathBuf, SafeFetchError> {
     Ok(target)
 }
 
-/// A new file of its own next to `target` (a name planted in the directory is never followed).
-async fn temporary_file(target: &Path) -> Result<PathBuf, SafeFetchError> {
+/// The replaced file's permissions without its setuid, setgid and sticky bits, as PHP's
+/// `fileperms($path) & 0777`: fetched bytes never become a setuid program.
+#[cfg(unix)]
+fn kept_permissions(existing: &std::fs::Permissions) -> std::fs::Permissions {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::Permissions::from_mode(existing.mode() & 0o777)
+}
+
+#[cfg(not(unix))]
+fn kept_permissions(existing: &std::fs::Permissions) -> std::fs::Permissions {
+    existing.clone()
+}
+
+/// A download's temporary file, removed when dropped unless it was [`keep`](Self::keep)-ed.
+struct Temporary {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl Temporary {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The file was moved into place: nothing to remove.
+    fn keep(mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        if self.armed {
+            // A synchronous unlink: `Drop` can't await, and a cancelled download must not leave
+            // its partial body behind until some task gets to run.
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// A new file of its own next to `target` (a name planted in the directory is never followed),
+/// open for writing.
+async fn temporary_file(target: &Path) -> Result<(tokio::fs::File, Temporary), SafeFetchError> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let directory = target.parent().unwrap_or_else(|| Path::new("."));
     let name = target
@@ -125,7 +162,15 @@ async fn temporary_file(target: &Path) -> Result<PathBuf, SafeFetchError> {
             .open(&candidate)
             .await
         {
-            Ok(_) => return Ok(candidate),
+            Ok(file) => {
+                return Ok((
+                    file,
+                    Temporary {
+                        path: candidate,
+                        armed: true,
+                    },
+                ));
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.into()),
         }

@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use laravel::http::client;
 use laravel::testing::prelude::*;
-use retry::RetryAfter as _;
 use safe_fetch_for_rust_laravel::data::FetchOptions;
 use safe_fetch_for_rust_laravel::{
     DestinationPolicy, FakeDns, GuardedRequest, Reason, RedirectPolicy, SafeFetchApi, SafeFetchError, SafeFetchFake,
@@ -77,6 +76,12 @@ async fn fetch_reads_a_whole_answer(app: Application) -> laravel::Result<()> {
         (Some(Reason::Status), Some(503), true)
     );
     assert_eq!(busy.retry_after(), Some(Duration::from_secs(120)));
+    assert_eq!(retry::RetryAfter::retry_after(&busy), Some(Duration::from_secs(120)));
+    assert_eq!(
+        busy.refused()
+            .and_then(safe_fetch_for_rust_laravel::Refusal::retry_after),
+        Some(Duration::from_secs(120))
+    );
     assert_eq!(
         busy.to_string(),
         "The URL cannot be fetched: the server answered with status 503."

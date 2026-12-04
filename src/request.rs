@@ -56,7 +56,11 @@ const CROSS_ORIGIN_HEADERS: [&str; 7] = [
 ///     .send()
 ///     .await?;
 /// ```
-#[derive(Debug, Clone)]
+///
+/// Its `Debug` shows the method, the URL's origin and the header names only: a header value (a
+/// bearer token, an API key), the body and the URL's path and query (a signed link) never reach a
+/// log.
+#[derive(Clone)]
 pub struct GuardedRequest {
     method: Method,
     url: String,
@@ -68,6 +72,42 @@ pub struct GuardedRequest {
     read_timeout: Option<Duration>,
     via: Via,
     streamed: bool,
+}
+
+impl std::fmt::Debug for GuardedRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("GuardedRequest")
+            .field("method", &self.method)
+            .field("origin", &origin_of(&self.url))
+            .field("headers", &header_names(&self.headers))
+            .field("body_bytes", &self.body.as_ref().map(|(body, _)| body.len()))
+            .field("policy", &self.policy)
+            .field("timeout", &self.timeout)
+            .field("read_timeout", &self.read_timeout)
+            .field("via", &self.via)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The URL's `scheme://host[:port]` for a log line: its path and query may carry a token.
+pub(crate) fn origin_of(url: &str) -> String {
+    url::Url::parse(url).map_or_else(
+        |_| "<unparsable>".to_owned(),
+        |parsed| parsed.origin().ascii_serialization(),
+    )
+}
+
+/// The header names, without their values.
+pub(crate) fn header_names(headers: &[(String, String)]) -> Vec<&str> {
+    headers.iter().map(|(name, _)| name.as_str()).collect()
+}
+
+/// `now + span`, or 99 years from now when that overflows: a huge timeout means
+/// "no limit", never a panic.
+fn instant_after(now: Instant, span: Duration) -> Instant {
+    const FAR: Duration = Duration::from_hours(99 * 365 * 24);
+    now.checked_add(span).or_else(|| now.checked_add(FAR)).unwrap_or(now)
 }
 
 impl GuardedRequest {
@@ -265,13 +305,25 @@ pub enum Sent {
     Stream(GuardedStream),
 }
 
-/// A guarded request's answer, its body read.
-#[derive(Debug, Clone)]
+/// A guarded request's answer, its body read. Its `Debug` shows the URL's origin and the body's
+/// length, never the body or the URL's path and query.
+#[derive(Clone)]
 pub struct GuardedResponse {
     status: StatusCode,
     headers: HeaderMap,
     url: String,
     body: Bytes,
+}
+
+impl std::fmt::Debug for GuardedResponse {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("GuardedResponse")
+            .field("status", &self.status)
+            .field("origin", &origin_of(&self.url))
+            .field("body_bytes", &self.body.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl GuardedResponse {
@@ -346,7 +398,7 @@ impl std::fmt::Debug for GuardedStream {
         formatter
             .debug_struct("GuardedStream")
             .field("status", &self.status)
-            .field("url", &self.vetted.url())
+            .field("origin", &origin_of(self.vetted.url()))
             .field("received", &self.received)
             .finish_non_exhaustive()
     }
@@ -401,7 +453,7 @@ impl GuardedStream {
         let now = Instant::now();
         let mut until = self.deadline;
         if let Some(idle) = self.read_timeout {
-            until = until.min(now + idle);
+            until = until.min(instant_after(now, idle));
         }
         let Ok(next) = tokio::time::timeout_at(until, self.chunks.next()).await else {
             self.done = true;
@@ -529,7 +581,7 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
         .filter(|timeout| !timeout.is_zero())
         .unwrap_or(DEFAULT_TIMEOUT);
     let budget = policy.time_limit().map_or(own, |limit| own.min(limit));
-    let deadline = Instant::now() + budget;
+    let deadline = instant_after(Instant::now(), budget);
     let read_timeout = match (
         request.read_timeout.filter(|own| !own.is_zero()),
         policy.read_time_limit(),
@@ -545,7 +597,16 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
     let mut hops: u8 = 0;
 
     loop {
-        let vetted = api.vet_hop(&url, &policy, request.via).await?;
+        // The lookup is part of the one time budget: a name server that never answers can't
+        // hold the request past it.
+        let Ok(vetted) = tokio::time::timeout_at(deadline, api.vet_hop(&url, &policy, request.via)).await else {
+            let host = url::Url::parse(&url)
+                .ok()
+                .and_then(|parsed| parsed.host_str().map(str::to_owned))
+                .unwrap_or_default();
+            return Err(SafeFetchError::unavailable(Reason::Timeout, &url, host));
+        };
+        let vetted = vetted?;
         let origin = vetted.origin();
         if first_origin.get_or_insert_with(|| origin.clone()) != &origin {
             headers.retain(|(name, _)| {

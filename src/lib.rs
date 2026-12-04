@@ -1,4 +1,4 @@
-//! # Safe Fetch for Laravel Rust
+//! # Safe Fetch for Rust Laravel
 //!
 //! SSRF protection for outbound HTTP to URLs that came from outside (webhooks, link previews,
 //! imports by URL). Every URL is canonicalised strictly, every address it resolves to is checked

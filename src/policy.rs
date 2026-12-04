@@ -324,7 +324,7 @@ impl DestinationPolicy {
                     allowed.push(port);
                 }
                 if allowed.is_empty() {
-                    return Err(PolicyError::new("Allow at least one port, or pass null for any port."));
+                    return Err(PolicyError::new("Allow at least one port, or pass None for any port."));
                 }
                 allowed.sort_unstable();
                 allowed.dedup();
@@ -347,7 +347,7 @@ impl DestinationPolicy {
         let hosts = valid_hosts(hosts)?;
         if hosts.is_empty() {
             return Err(PolicyError::new(
-                "An empty allowlist would allow every host; call withoutHostAllowlist() to lift it.",
+                "An empty allowlist would allow every host; call without_host_allowlist() to lift it.",
             ));
         }
         self.allowed_hosts = hosts;
@@ -707,11 +707,11 @@ mod tests {
         );
         assert_eq!(
             message(policy.clone().ports(Some(Vec::<u16>::new()))),
-            "Allow at least one port, or pass null for any port."
+            "Allow at least one port, or pass None for any port."
         );
         assert_eq!(
             message(policy.clone().allow_hosts(Vec::<&str>::new())),
-            "An empty allowlist would allow every host; call withoutHostAllowlist() to lift it."
+            "An empty allowlist would allow every host; call without_host_allowlist() to lift it."
         );
         assert_eq!(
             message(policy.clone().allow_ranges(["0.0.0.0/0"])),

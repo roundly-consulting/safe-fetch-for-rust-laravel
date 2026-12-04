@@ -22,7 +22,9 @@ use crate::DestinationPolicy;
 ///     .follow_redirects(true);
 /// # let _ = options;
 /// ```
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// Its `Debug` shows the header names only, never their values (a credential).
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct FetchOptions {
     /// The byte cap (`SAFE_FETCH_MAX_BYTES` when `None`); a longer body fails `too_large`.
     pub max_bytes: Option<u64>,
@@ -37,6 +39,20 @@ pub struct FetchOptions {
     pub follow_redirects: Option<bool>,
     /// The policy; `None` is the configured one.
     pub policy: Option<DestinationPolicy>,
+}
+
+impl std::fmt::Debug for FetchOptions {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FetchOptions")
+            .field("max_bytes", &self.max_bytes)
+            .field("timeout", &self.timeout)
+            .field("accept", &self.accept)
+            .field("headers", &crate::request::header_names(&self.headers))
+            .field("follow_redirects", &self.follow_redirects)
+            .field("policy", &self.policy)
+            .finish()
+    }
 }
 
 impl FetchOptions {

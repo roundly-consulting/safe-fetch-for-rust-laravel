@@ -17,6 +17,7 @@ use crate::DestinationPolicy;
 pub struct SafeUrl {
     policy: Option<DestinationPolicy>,
     lookup: bool,
+    allow_http: bool,
 }
 
 impl SafeUrl {
@@ -25,6 +26,7 @@ impl SafeUrl {
         Self {
             policy: None,
             lookup: true,
+            allow_http: false,
         }
     }
 
@@ -33,6 +35,7 @@ impl SafeUrl {
         Self {
             policy: None,
             lookup: false,
+            allow_http: false,
         }
     }
 
@@ -43,13 +46,34 @@ impl SafeUrl {
         self
     }
 
+    /// Accept `http` as well, under the configured policy (or the one given): PHP's
+    /// `safe_url:http`. Everything else the policy says (host lists, blocked ranges, the app's
+    /// own hosts, ports) still applies.
+    #[must_use]
+    pub fn allow_http(mut self) -> Self {
+        self.allow_http = true;
+        self
+    }
+
     /// Whether `url` passes.
     pub async fn passes(&self, url: &str) -> bool {
         let api = crate::api().await;
-        if self.lookup {
-            api.allows(url, self.policy.as_ref()).await
+        let policy = if self.allow_http {
+            let base = match &self.policy {
+                Some(policy) => policy.clone(),
+                None => match api.policy() {
+                    Ok(policy) => policy,
+                    Err(_) => return false,
+                },
+            };
+            Some(base.allow_http())
         } else {
-            api.precheck(url, self.policy.as_ref()).await.is_ok()
+            self.policy.clone()
+        };
+        if self.lookup {
+            api.allows(url, policy.as_ref()).await
+        } else {
+            api.precheck(url, policy.as_ref()).await.is_ok()
         }
     }
 }
