@@ -6,7 +6,7 @@ use laravel::embed::Embedded;
 use laravel::foundation::ServiceProvider;
 use package_toolkit_for_rust_laravel::translation;
 
-use crate::{NAMESPACE, SafeFetchApi, SafeFetchConfig, SafeFetchError, SafeFetchManager};
+use crate::{NAMESPACE, SafeFetchApi, SafeFetchConfig, SafeFetchManager};
 
 static LANG: Embedded = laravel::embed!("resources/lang");
 
@@ -27,8 +27,6 @@ impl ServiceProvider for SafeFetchServiceProvider {
         translation::register(NAMESPACE, &LANG);
         app.instance_as(Arc::new(SafeFetchManager::new()) as Arc<dyn SafeFetchApi>);
         app.discover(env!("CARGO_CRATE_NAME"));
-        // A refused URL is the guard doing its job, not a fault to report.
-        app.errors().dont_report::<SafeFetchError>();
     }
 
     // The trait's `boot` is async; the check only reads the configuration.

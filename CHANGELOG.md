@@ -32,3 +32,5 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 - `Refusal::retry_after()` returns a `Duration`, like `SafeFetchError::retry_after()`, which no
   longer needs the `RetryAfter` trait imported.
 - Policy errors name `without_host_allowlist()` and `None` instead of PHP's spelling.
+- 500-class `SafeFetchError`s (including `Unavailable` 503 and `FetchFailed` 502) are reported again: the
+  provider no longer calls `dont_report`. A refused URL (422) is never reported, as before.
