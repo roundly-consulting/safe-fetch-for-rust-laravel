@@ -38,6 +38,7 @@ cargo add safe-fetch-for-rust-laravel
 Register the provider, then send outbound requests to untrusted URLs through the guard:
 
 ```rust
+use laravel::Application;
 use safe_fetch_for_rust_laravel::data::FetchOptions;
 use safe_fetch_for_rust_laravel::{GuardedRequest, Reason, SafeFetchServiceProvider, SafeUrl, safe_fetch};
 
@@ -46,8 +47,11 @@ Application::configure().with_providers(|providers| {
 });
 
 // Validate a submitted URL (one DNS lookup, every address judged):
-#[validate(required, SafeUrl::new())]
-webhook_url: String,
+#[laravel::input]
+pub struct StoreWebhook {
+    #[validate(required, SafeUrl::new())]
+    webhook_url: String,
+}
 
 // Send to it: vetted, pinned to the vetted addresses, every redirect hop vetted again.
 let response = GuardedRequest::post(&hook.url)
@@ -68,6 +72,10 @@ match safe_fetch().await?.vet("http://169.254.169.254/latest", None).await {
 Tests swap in the fake, which runs the real guard over a fake DNS:
 
 ```rust
+use std::sync::Arc;
+
+use safe_fetch_for_rust_laravel::{Reason, SafeFetchApi, SafeFetchFake};
+
 let fake = Arc::new(SafeFetchFake::new());
 app.swap_as(fake.clone() as Arc<dyn SafeFetchApi>);
 fake.dns().resolve("hooks.example.com", ["93.184.216.34"]);

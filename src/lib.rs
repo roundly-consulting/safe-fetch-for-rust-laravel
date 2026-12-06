@@ -53,6 +53,7 @@ pub use events::DestinationRefused;
 pub use fake::{FAKE_PUBLIC_ADDRESS, RecordedVet, SafeFetchFake};
 pub use fake_dns::FakeDns;
 pub use manager::SafeFetchManager;
+pub use package_toolkit_for_rust_laravel::async_trait;
 pub use policy::{DestinationPolicy, PolicyError, RedirectPolicy};
 pub use provider::SafeFetchServiceProvider;
 pub use reason::{BlockedBy, Reason, Via};
@@ -68,9 +69,10 @@ pub const NAMESPACE: &str = "safe-fetch";
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application, or when the provider isn't registered.
 pub async fn safe_fetch() -> laravel::Result<Inject<dyn SafeFetchApi>> {
-    laravel::resolve::<dyn SafeFetchApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn SafeFetchApi>().await
 }
 
 /// The container's API inside an application (a swapped fake included), the manager outside one.

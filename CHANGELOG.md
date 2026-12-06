@@ -19,9 +19,11 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
   (`SafeFetchConfig`) and checked at boot.
 - The `SafeUrl` validation rule, the `safe-fetch:check` command, the `DestinationRefused` event,
   `SafeFetchFake` and `FakeDns` for tests, and en/sk messages.
+- `async_trait` is re-exported for a host's own `HostResolver`.
 
 ### Fixed
 
+- `safe_fetch()` returns an error outside a running application instead of panicking.
 - `Debug` of `GuardedRequest`, `GuardedResponse`, `GuardedStream` and `FetchOptions` no longer
   prints header values, bodies or the URL's path and query (tokens, API keys, signed links).
 - A huge timeout or read timeout (`Duration::MAX`) means "no limit" instead of panicking.
