@@ -23,6 +23,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::time::Instant;
 
+use crate::cookies::{CookieJar, JarCookie};
 use crate::vetted::NotPinned;
 use crate::{DestinationPolicy, Reason, SafeFetchApi, SafeFetchError, VettedDestination, Via, data, urls};
 
@@ -72,6 +73,8 @@ pub struct GuardedRequest {
     read_timeout: Option<Duration>,
     via: Via,
     streamed: bool,
+    /// The send's cookie jar; `None` when the request turned cookies off.
+    cookies: Option<CookieJar>,
 }
 
 impl std::fmt::Debug for GuardedRequest {
@@ -124,6 +127,7 @@ impl GuardedRequest {
             read_timeout: None,
             via: Via::Request,
             streamed: false,
+            cookies: Some(CookieJar::default()),
         }
     }
 
@@ -243,6 +247,31 @@ impl GuardedRequest {
         self
     }
 
+    /// Starts the send's cookie jar with `cookies` for `domain` and its subdomains (Laravel's
+    /// `withCookies($cookies, $domain)`). Every send has a jar: the cookies each hop sets reach the
+    /// later hops they match, and [`GuardedResponse::cookies`] lists them.
+    #[must_use]
+    pub fn with_cookies<K, V>(mut self, cookies: impl IntoIterator<Item = (K, V)>, domain: impl AsRef<str>) -> Self
+    where
+        K: Into<String>,
+        V: Into<String>,
+    {
+        let cookies = cookies
+            .into_iter()
+            .map(|(name, value)| (name.into(), value.into()))
+            .collect();
+        self.cookies = Some(CookieJar::seeded(cookies, domain.as_ref()));
+        self
+    }
+
+    /// Sends no cookies and keeps none (Laravel's `withOptions(['cookies' => false])`); a `Cookie`
+    /// header of the request's own still goes to its own origin.
+    #[must_use]
+    pub fn without_cookies(mut self) -> Self {
+        self.cookies = None;
+        self
+    }
+
     #[must_use]
     pub(crate) fn via(mut self, via: Via) -> Self {
         self.via = via;
@@ -313,6 +342,7 @@ pub struct GuardedResponse {
     headers: HeaderMap,
     url: String,
     body: Bytes,
+    cookies: Vec<JarCookie>,
 }
 
 impl std::fmt::Debug for GuardedResponse {
@@ -371,6 +401,12 @@ impl GuardedResponse {
         serde_json::from_slice(&self.body)
     }
 
+    /// The send's cookie jar: the cookies the request was given and those its hops set (Laravel's
+    /// `Response::cookies()`). Empty when the request turned cookies off.
+    pub fn cookies(&self) -> &[JarCookie] {
+        &self.cookies
+    }
+
     /// Whether the body was cut at the policy's `max_response_bytes`.
     pub fn truncated(&self) -> bool {
         self.header(TRUNCATED_HEADER) == Some("1")
@@ -391,6 +427,7 @@ pub struct GuardedStream {
     done: bool,
     read_timeout: Option<Duration>,
     deadline: Instant,
+    cookies: Vec<JarCookie>,
 }
 
 impl std::fmt::Debug for GuardedStream {
@@ -502,6 +539,11 @@ impl GuardedStream {
         Ok(body.freeze())
     }
 
+    /// The send's cookie jar, as [`GuardedResponse::cookies`].
+    pub fn cookies(&self) -> &[JarCookie] {
+        &self.cookies
+    }
+
     /// The bytes read so far.
     pub fn received(&self) -> u64 {
         self.received
@@ -541,6 +583,7 @@ impl GuardedStream {
             headers,
             url: self.vetted.url().to_owned(),
             body: body.freeze(),
+            cookies: self.cookies,
         })
     }
 }
@@ -593,6 +636,7 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
     let redirects = policy.redirect_policy().clone();
 
     let (mut method, mut url, mut headers, mut body) = (request.method, request.url, request.headers, request.body);
+    let mut jar = request.cookies;
     let mut first_origin: Option<String> = None;
     let mut hops: u8 = 0;
 
@@ -625,16 +669,30 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
             ));
         }
 
+        // The jar's cookies for this hop replace a `Cookie` header of the request's own, as
+        // Guzzle's `withCookieHeader` does.
+        let hop_headers = match jar.as_ref().and_then(|jar| jar.header_for(vetted.url())) {
+            Some(cookie) => {
+                let mut hop = headers.clone();
+                hop.retain(|(name, _)| !name.trim().eq_ignore_ascii_case("cookie"));
+                hop.push(("Cookie".to_owned(), cookie));
+                hop
+            }
+            None => headers.clone(),
+        };
         let response = send_hop(
             &vetted,
             &method,
-            &headers,
+            &hop_headers,
             body.as_ref(),
             remaining,
             deadline,
             refuse_to_dial,
         )
         .await?;
+        if let Some(jar) = jar.as_mut() {
+            jar.extract(vetted.url(), response.headers());
+        }
         let status = response.status().as_u16();
         let location = response
             .header("location")
@@ -697,6 +755,7 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
             done: false,
             read_timeout: if request.streamed { read_timeout } else { None },
             deadline,
+            cookies: jar.map_or_else(Vec::new, |jar| jar.cookies()),
         });
     }
 }

@@ -28,3 +28,12 @@ async fn a_server_error_is_reported() -> laravel::Result<()> {
     assert!(seen[0].contains("SafeFetchFake"), "{seen:?}");
     Ok(())
 }
+
+#[test]
+fn the_enum_helpers_need_no_extra_dependency() {
+    // `Helpers` is re-exported, so a host lists the reasons without adding the enums crate.
+    use safe_fetch_for_rust_laravel::{Helpers, Reason};
+
+    assert!(Reason::cases().contains(&Reason::Blocked));
+    assert_eq!(Reason::values().len(), Reason::cases().len());
+}

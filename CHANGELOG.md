@@ -19,7 +19,11 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
   (`SafeFetchConfig`) and checked at boot.
 - The `SafeUrl` validation rule, the `safe-fetch:check` command, the `DestinationRefused` event,
   `SafeFetchFake` and `FakeDns` for tests, and en/sk messages.
-- `async_trait` is re-exported for a host's own `HostResolver`.
+- A cookie jar per send, applied per hop as the PHP twin's (`with_cookies`, `without_cookies`,
+  `GuardedResponse::cookies()`): cookies a redirect sets reach the later hops they match, and no
+  origin can plant one for another.
+- `async_trait` is re-exported for a host's own `HostResolver`, and `Helpers` for the `Reason`
+  enum helpers (`Reason::cases()`, `to_options()`).
 
 ### Fixed
 

@@ -24,6 +24,7 @@ pub mod urls;
 mod commands;
 mod config;
 mod contract;
+mod cookies;
 mod error;
 mod events;
 mod fake;
@@ -48,6 +49,10 @@ use laravel::context::Context;
 
 pub use config::SafeFetchConfig;
 pub use contract::SafeFetchApi;
+pub use cookies::JarCookie;
+/// The enum helpers trait (`Reason::cases()`, `Reason::to_options()` …), re-exported so hosts need no
+/// extra dependency to call them.
+pub use enums_for_rust_laravel::Helpers;
 pub use error::{Refusal, SafeFetchError};
 pub use events::DestinationRefused;
 pub use fake::{FAKE_PUBLIC_ADDRESS, RecordedVet, SafeFetchFake};

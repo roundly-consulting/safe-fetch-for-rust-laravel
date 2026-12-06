@@ -19,6 +19,7 @@ laravel-rust = { version = "0.2", default-features = false }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
 enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
 bytes = "1"
+cookie = "0.18"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
 httpdate = "1"
