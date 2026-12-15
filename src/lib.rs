@@ -80,7 +80,8 @@ pub async fn safe_fetch() -> laravel::Result<Inject<dyn SafeFetchApi>> {
     package_toolkit_for_rust_laravel::app::resolve::<dyn SafeFetchApi>().await
 }
 
-/// The container's API inside an application (a swapped fake included), the manager outside one.
+/// The container's API inside an application (a swapped fake included), the manager outside one,
+/// where vetting works and a send refuses with [`SafeFetchError::NoApplication`].
 pub(crate) async fn api() -> Arc<dyn SafeFetchApi> {
     if Context::current().is_some()
         && let Ok(api) = laravel::resolve::<dyn SafeFetchApi>().await

@@ -27,6 +27,9 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- A send, `fetch` or `download` outside a running application returns
+  `SafeFetchError::NoApplication` (new variant, 500) before any vetting or I/O; it passed the guard
+  and then panicked in the framework's context.
 - A redirect whose `Location` carries raw non-ASCII bytes (`/café`) is followed with those bytes
   percent-encoded (`/caf%C3%A9`), as the PHP twin follows it through Guzzle; it ended the chain, and
   `fetch` failed with `status`.

@@ -309,7 +309,8 @@ impl GuardedRequest {
     /// # Errors
     ///
     /// A refusal of any hop, a time budget spent, or a transfer that failed (`connection`,
-    /// `tls`, `protocol`); see [`SafeFetchError`].
+    /// `tls`, `protocol`); see [`SafeFetchError`]. Outside a running application (the HTTP client
+    /// is the application's) [`SafeFetchError::NoApplication`], before any lookup.
     pub async fn send(self) -> Result<GuardedResponse, SafeFetchError> {
         crate::api().await.send(self).await
     }
@@ -593,6 +594,10 @@ impl GuardedStream {
 // The hop loop reads best as one piece, in the PHP middleware's order.
 #[allow(clippy::too_many_lines)]
 pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Result<GuardedStream, SafeFetchError> {
+    // The send goes through the application's HTTP client: refuse before any vetting or I/O.
+    if !package_toolkit_for_rust_laravel::app::is_running() {
+        return Err(package_toolkit_for_rust_laravel::app::NoApplication::new("a guarded request").into());
+    }
     if let Some(invalid) = request.invalid {
         return Err(SafeFetchError::invalid(invalid));
     }

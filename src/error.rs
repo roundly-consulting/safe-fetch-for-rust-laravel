@@ -137,6 +137,10 @@ pub enum SafeFetchError {
     #[error("{0}")]
     #[status(500)]
     Io(#[from] std::io::Error),
+    /// A guarded request was sent outside a running application, whose HTTP client it needs.
+    #[error(transparent)]
+    #[status(500)]
+    NoApplication(#[from] package_toolkit_for_rust_laravel::app::NoApplication),
     /// The HTTP client refused the request before sending it (an invalid header, a stray request
     /// under `client::fake()`).
     #[error(transparent)]

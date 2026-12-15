@@ -43,14 +43,16 @@ pub trait SafeFetchApi: Send + Sync {
     ///
     /// # Errors
     ///
-    /// A refusal of any hop, the time budget spent, or a failed transfer.
+    /// A refusal of any hop, the time budget spent, or a failed transfer; outside a running
+    /// application, [`SafeFetchError::NoApplication`].
     async fn stream(&self, request: GuardedRequest) -> Result<GuardedStream, SafeFetchError>;
 
     /// Fetches `url` whole: a 2xx answer within the byte cap, or an error.
     ///
     /// # Errors
     ///
-    /// A refusal, `status`, `too_large`, `timeout`, `connection`, `tls` or `protocol`.
+    /// A refusal, `status`, `too_large`, `timeout`, `connection`, `tls` or `protocol`; outside a
+    /// running application, [`SafeFetchError::NoApplication`].
     async fn fetch(&self, url: &str, options: FetchOptions) -> Result<FetchedResponse, SafeFetchError>;
 
     /// Downloads `url` into the file at `path`, replaced only once the whole body arrived.
