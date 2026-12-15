@@ -10,6 +10,7 @@
 //! covers every hop.
 
 use std::error::Error as StdError;
+use std::fmt::Write as _;
 use std::marker::PhantomData;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -694,11 +695,7 @@ pub(crate) async fn open(api: &dyn SafeFetchApi, request: GuardedRequest) -> Res
             jar.extract(vetted.url(), response.headers());
         }
         let status = response.status().as_u16();
-        let location = response
-            .header("location")
-            .map(str::trim)
-            .filter(|location| !location.is_empty())
-            .map(str::to_owned);
+        let location = location(response.headers());
 
         if let Some(location) = location.filter(|_| redirects.follows(status)) {
             // A followed redirect is judged by its status and Location alone: its body is never read.
@@ -794,6 +791,23 @@ async fn send_hop(
         Ok(Err(error)) => Err(transport_failure(error, vetted.url(), vetted.host())),
         Ok(Ok(response)) => Ok(response),
     }
+}
+
+/// A response's `Location`, trimmed, `None` when blank. Its bytes past ASCII (obs-text, such as a
+/// raw UTF-8 path) are percent-encoded, as Guzzle's URI parsing encodes them, so the redirect is
+/// followed (and vetted) like the PHP twin's instead of ending the chain.
+fn location(headers: &http::HeaderMap) -> Option<String> {
+    let raw = headers.get(http::header::LOCATION)?.as_bytes();
+    let mut text = String::with_capacity(raw.len());
+    for &byte in raw {
+        if byte.is_ascii() {
+            text.push(char::from(byte));
+        } else {
+            let _ = write!(text, "%{byte:02X}");
+        }
+    }
+    let trimmed = text.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
 /// 303 for anything but HEAD, and 301/302 for POST, turn into a GET without a body.

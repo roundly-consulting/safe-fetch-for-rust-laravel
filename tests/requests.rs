@@ -333,3 +333,29 @@ async fn the_fake_refuses_to_dial_unless_allowed(app: Application) -> laravel::R
     fake.assert_guarded_request_sent();
     Ok(())
 }
+
+/// A raw UTF-8 `Location` (obs-text) is followed with its bytes percent-encoded, as Guzzle does
+/// (`/café` → `/caf%C3%A9`); a blank one still ends the chain.
+#[laravel::test(app = common::create)]
+async fn a_non_ascii_location_is_followed_percent_encoded(app: Application) -> laravel::Result<()> {
+    let _fake = local_fake(&app);
+    let server = Server::start(vec![
+        ("/cafe", redirect(302, "/café?q=é")),
+        ("/caf%C3%A9?q=%C3%A9", ok("coffee")),
+        ("/blank", redirect(302, "   ")),
+    ])
+    .await;
+    let response = GuardedRequest::get(server.url("/cafe"))
+        .policy(following(3))
+        .send()
+        .await?;
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(response.text(), "coffee");
+    assert_eq!(response.url(), server.url("/caf%C3%A9?q=%C3%A9"));
+    let blank = GuardedRequest::get(server.url("/blank"))
+        .policy(following(3))
+        .send()
+        .await?;
+    assert_eq!(blank.status().as_u16(), 302);
+    Ok(())
+}

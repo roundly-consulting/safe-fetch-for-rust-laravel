@@ -27,6 +27,9 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- A redirect whose `Location` carries raw non-ASCII bytes (`/café`) is followed with those bytes
+  percent-encoded (`/caf%C3%A9`), as the PHP twin follows it through Guzzle; it ended the chain, and
+  `fetch` failed with `status`.
 - `with_cookies(.., "")` (a domain that is blank or only dots) stores no cookie, as Guzzle's
   `CookieJar::fromArray` refuses it; it matched every host, so the cookie reached the untrusted host
   and every cross-origin redirect hop.
