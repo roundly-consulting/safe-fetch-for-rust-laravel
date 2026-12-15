@@ -110,3 +110,58 @@ async fn a_request_can_turn_cookies_off(app: Application) -> laravel::Result<()>
     assert_eq!(response.cookies().len(), 0);
     Ok(())
 }
+
+fn cross_origin(port: u16) -> Vec<(String, Answer)> {
+    vec![
+        (
+            "/start".to_owned(),
+            Answer::Plain(
+                307,
+                vec![("location".to_owned(), format!("http://other.test:{port}/end"))],
+                Vec::new(),
+            ),
+        ),
+        ("/end".to_owned(), common::ok("done")),
+    ]
+}
+
+/// Guzzle's `CookieJar::fromArray` refuses a cookie whose domain is empty (`SetCookie::validate`),
+/// so nothing is sent, to the first host or to a cross-origin hop.
+#[laravel::test(app = common::create)]
+async fn a_cookie_seeded_for_an_empty_domain_is_never_sent(app: Application) -> laravel::Result<()> {
+    let _fake = local_fake(&app);
+    for domain in ["", " ", ".", " .. "] {
+        let server = Server::start_with(cross_origin).await;
+        let response = GuardedRequest::get(server.url("/start"))
+            .policy(following())
+            .with_cookies([("session", "secret")], domain)
+            .send()
+            .await?;
+        assert_eq!(response.text(), "done");
+        assert!(
+            server.seen().iter().all(|seen| !seen.headers.contains_key("cookie")),
+            "{domain:?}"
+        );
+        assert!(response.cookies().is_empty(), "{domain:?}");
+    }
+    Ok(())
+}
+
+/// A seeded name with a character Guzzle's `SetCookie::validate` refuses is dropped, so it can't
+/// smuggle another cookie into the header; a valid sibling still goes.
+#[laravel::test(app = common::create)]
+async fn a_seeded_cookie_name_with_a_separator_is_dropped(app: Application) -> laravel::Result<()> {
+    let _fake = local_fake(&app);
+    let server = Server::start(vec![("/x", common::ok("ok"))]).await;
+    let response = GuardedRequest::get(server.url("/x"))
+        .policy(local_policy())
+        .with_cookies(
+            [("a=1; admin", "true"), ("good", "1"), ("sp ace", "1"), ("semi;", "1")],
+            "local.test",
+        )
+        .send()
+        .await?;
+    assert_eq!(server.seen()[0].headers["cookie"], "good=1");
+    assert_eq!(jar(&response), ["good@local.test"]);
+    Ok(())
+}

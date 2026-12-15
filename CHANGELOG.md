@@ -27,6 +27,12 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 
 ### Fixed
 
+- `with_cookies(.., "")` (a domain that is blank or only dots) stores no cookie, as Guzzle's
+  `CookieJar::fromArray` refuses it; it matched every host, so the cookie reached the untrusted host
+  and every cross-origin redirect hop.
+- `with_cookies` drops a cookie whose name holds a control character, a space or one of
+  `"(),/:;<=>?@\{}` (Guzzle's `SetCookie::validate`), so a name can no longer inject another cookie
+  into the header.
 - `safe_fetch()` returns an error outside a running application instead of panicking.
 - `Debug` of `GuardedRequest`, `GuardedResponse`, `GuardedStream` and `FetchOptions` no longer
   prints header values, bodies or the URL's path and query (tokens, API keys, signed links).

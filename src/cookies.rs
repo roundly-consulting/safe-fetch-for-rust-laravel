@@ -93,6 +93,13 @@ impl JarCookie {
     }
 }
 
+/// Guzzle's `SetCookie::validate` name check: no byte of `[\x00-\x20\x22\x28-\x29\x2c\x2f\x3a-\x40\x5c\x7b\x7d\x7f]`.
+fn valid_name(name: &str) -> bool {
+    !name.bytes().any(
+        |byte| matches!(byte, 0x00..=0x20 | 0x22 | 0x28 | 0x29 | 0x2c | 0x2f | 0x3a..=0x40 | 0x5c | 0x7b | 0x7d | 0x7f),
+    )
+}
+
 /// The cookies of one send.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CookieJar {
@@ -127,10 +134,21 @@ fn default_path(path: &str) -> String {
 impl CookieJar {
     /// A jar holding `cookies` for `domain` and its subdomains, on every path (Laravel's
     /// `withCookies($cookies, $domain)`).
+    ///
+    /// As Guzzle's `CookieJar::fromArray` (`SetCookie::validate`), a domain that is empty once
+    /// whitespace and leading dots are stripped stores nothing (such a cookie would match every
+    /// host), and a name with a control character, a space or one of `"(),/:;<=>?@\{}` is dropped.
     pub(crate) fn seeded(cookies: Vec<(String, String)>, domain: &str) -> Self {
         let mut jar = Self::default();
+        if domain
+            .trim_matches([' ', '\n', '\r', '\t', '\0', '\x0B'])
+            .trim_start_matches('.')
+            .is_empty()
+        {
+            return jar;
+        }
         for (name, value) in cookies {
-            if name.is_empty() {
+            if name.is_empty() || !valid_name(&name) {
                 continue;
             }
             jar.store(JarCookie {
