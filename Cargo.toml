@@ -16,8 +16,8 @@ include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "C
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1" }
+enums-for-rust-laravel = { version = "0.1" }
 bytes = "1"
 cookie = "0.18"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -37,7 +37,7 @@ url = "2.5"
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
+testing-for-rust-laravel = { version = "0.1" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
 
 [lints.rust]
