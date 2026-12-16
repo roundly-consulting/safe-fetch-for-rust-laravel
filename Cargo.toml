@@ -15,7 +15,7 @@ categories = ["web-programming::http-client", "network-programming"]
 include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
 package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
 enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
 bytes = "1"
@@ -36,7 +36,7 @@ tower-service = "0.3"
 url = "2.5"
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
 testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
 

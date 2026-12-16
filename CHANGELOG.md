@@ -6,6 +6,10 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`).
+
 ### Added
 
 - The SSRF guard, ported from `safe-fetch-for-laravel` 1.2: strict URL canonicalising (UTS 46
