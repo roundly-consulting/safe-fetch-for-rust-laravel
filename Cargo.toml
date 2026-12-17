@@ -1,6 +1,6 @@
 [package]
 name = "safe-fetch-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "SSRF protection for Laravel Rust's HTTP client: strict URL canonicalising, private and cloud-metadata address blocking, DNS pinning, re-vetted redirects and a validation rule."
@@ -15,9 +15,9 @@ categories = ["web-programming::http-client", "network-programming"]
 include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
-package-toolkit-for-rust-laravel = { version = "0.1" }
-enums-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false }
+package-toolkit-for-rust-laravel = { version = "0.2" }
+enums-for-rust-laravel = { version = "0.2" }
 bytes = "1"
 cookie = "0.18"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -36,8 +36,8 @@ tower-service = "0.3"
 url = "2.5"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false }
-testing-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false }
+testing-for-rust-laravel = { version = "0.2" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "sync"] }
 
 [lints.rust]

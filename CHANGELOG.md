@@ -4,6 +4,12 @@ All notable changes to `safe-fetch-for-rust-laravel` are documented in this file
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`).
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

@@ -27,7 +27,7 @@ that passed, and every redirect hop is vetted again.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add safe-fetch-for-rust-laravel

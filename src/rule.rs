@@ -1,6 +1,6 @@
 //! The `SafeUrl` validation rule.
 
-use laravel::validation::{Field, InputValue, Message, RuleError, ValidationRule};
+use laravel::validation::{Field, Message, RuleError, ValidationRule};
 use package_toolkit_for_rust_laravel::translation;
 
 use crate::DestinationPolicy;
@@ -80,10 +80,12 @@ impl SafeUrl {
 
 impl ValidationRule for SafeUrl {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let passes = match field.value {
-            None => return Ok(()),
-            Some(InputValue::String(url)) => self.passes(url).await,
-            Some(_) => false,
+        let Some(value) = field.value else {
+            return Ok(());
+        };
+        let passes = match value.as_str() {
+            Some(url) => self.passes(url).await,
+            None => false,
         };
         if passes {
             Ok(())
